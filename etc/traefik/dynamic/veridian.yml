@@ -14,10 +14,18 @@ http:
         - websecure
       tls: {}
       middlewares:
+        - rate-limit
         - captcha-protect
       service: veridian
 
   middlewares:
+    rate-limit:
+      # Client -> Traefik -> Apache; match CAPTCHA's default RemoteAddr source.
+      rateLimit:
+        average: 20
+        period: 1s
+        burst: 200
+
     redirect-https:
       redirectScheme:
         scheme: https
@@ -89,4 +97,3 @@ tls:
   certificates:
     - certFile: /etc/ssl/certs/lib.lehigh.edu-fullchain.crt
       keyFile: /etc/ssl/private/lib.lehigh.edu.key
-

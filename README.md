@@ -6,6 +6,8 @@ To keep the service stable, we removed the default apache config and instead hav
 
 This was the first service where we installed traefik outside of docker. In our case, it was on a Debian Trixie VM hosted on-prem. This general pattern could potentially be used for other non-docker services.
 
+HTTPS requests are rate limited per client IP before CAPTCHA protection: 20 requests per second on average, with a burst capacity of 200. This also applies to clients that have passed CAPTCHA and routes or clients exempt from CAPTCHA. Excess requests receive HTTP 429. Traefik uses the connecting client's IP because it receives public traffic directly.
+
 ## Clone this repo
 
 Some config files might be easier to just copy into place from this repo. So check out this repo
@@ -60,6 +62,7 @@ Instead of using traefik's plugin downloader, just clone [the captcha-protect re
 ```
 sudo mkdir -p /var/lib/traefik/plugins-local/src/github.com/libops
 sudo git clone https://github.com/libops/captcha-protect.git /var/lib/traefik/plugins-local/src/github.com/libops/captcha-protect
+sudo git -C /var/lib/traefik/plugins-local/src/github.com/libops/captcha-protect checkout 2c1b95bf1adca1cace71d9ce079c11936e26b86d
 ```
 
 ## Create a Cloudflare Turnstile widget
@@ -131,3 +134,17 @@ sudo systemctl restart apache2
 sudo systemctl start traefik
 sudo systemctl enable traefik
 ```
+
+## Configuration checks
+
+GitHub Actions runs on pull requests and pushes. It starts Traefik with the real CAPTCHA plugin, temporary TLS certificates, test Turnstile keys, and a dummy backend. It checks startup, HTTPS routing, both hostname redirects, CAPTCHA rendering, exempt routes, and per-IP rate limiting, including spoofed forwarded headers. A separate Debian Trixie job checks Apache configuration syntax with the required modules enabled. No production secrets or server access are needed.
+
+Run the proxy check locally on Linux amd64 with Python 3, Git, OpenSSL, internet access, IPv6 loopback, and ports 8080, 18080, and 18443 available:
+
+```
+python3 ci/smoke.py
+```
+
+Keep the Traefik version/checksum and CAPTCHA plugin commit in `ci/smoke.py` aligned with the installation instructions above and the deployed versions. Configure branch protection to require the `smoke` and `apache` checks before merging; the workflow does not deploy changes.
+
+These checks do not exercise Veridian CGI, a completed browser CAPTCHA, production certificate validity/permissions, systemd restrictions, or real traffic capacity. Before deploying, retain the previous configuration for rollback and check the public site and Traefik logs immediately after copying the new files.
