@@ -95,5 +95,5 @@ http:
 
 tls:
   certificates:
-    - certFile: /etc/ssl/certs/lib.lehigh.edu-fullchain.crt
-      keyFile: /etc/ssl/private/lib.lehigh.edu.key
+    - certFile: /etc/ssl/certs/le/lib.lehigh.edu.pem
+      keyFile: /etc/ssl/private/le/lib.lehigh.edu.key

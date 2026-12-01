@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+# SET calls this after delivering the renewed certificate and private key.
+# Trigger the file provider to reread the certificate pair without a restart.
+test -f /etc/traefik/dynamic/veridian.yml
+touch /etc/traefik/dynamic/veridian.yml

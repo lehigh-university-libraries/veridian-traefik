@@ -71,23 +71,39 @@ Go to https://dash.cloudflare.com, sign up or login, and create a turnstile widg
 
 ## Configure TLS
 
-Create the fullchain traefik needs to serve the TLS cert (this may be an optional step for your setup)
+Traefik uses SET's host-delivered certificate and key directly:
+
+- `/etc/ssl/certs/le/lib.lehigh.edu.pem` (full chain)
+- `/etc/ssl/private/le/lib.lehigh.edu.key`
+
+Ensure the `traefik` user can read both files, including after SET replaces them:
 
 ```
-sudo usermod -aG ssl-cert traefik
-sudo sh -c '
-  cat \
-    /etc/ssl/certs/lib.lehigh.edu.crt \
-    /etc/ssl/certs/gd_bundle-g2-g1.crt \
-    > /etc/ssl/certs/lib.lehigh.edu-fullchain.crt
-'
+sudo -u traefik test -r /etc/ssl/certs/le/lib.lehigh.edu.pem
+sudo -u traefik test -r /etc/ssl/private/le/lib.lehigh.edu.key
 ```
 
-Make sure the traefik user can read the private key
+SET's wildcard certificate updater invokes `/usr/local/sbin/local-cert-hook`
+after delivering the certificate pair. The supplied [hook](./usr/local/sbin/local-cert-hook)
+touches `/etc/traefik/dynamic/veridian.yml`, which Traefik watches with
+`providers.file.watch: true`. This reloads the certificate without restarting
+Traefik. Updating the PEM or key alone does not trigger a reload.
+
+Inspect any existing host hook first. If one exists, preserve its actions and
+add the supplied hook's `test` and `touch` commands using
+`sudo vim.tiny /usr/local/sbin/local-cert-hook`. If none exists, install it:
 
 ```
-sudo chgrp traefik /etc/ssl/private/lib.lehigh.edu.key
-sudo -u traefik cat /etc/ssl/private/lib.lehigh.edu.key >/dev/null && echo OK
+sudo install -o root -g root -m 0750 \
+  ~/veridian-traefik/usr/local/sbin/local-cert-hook \
+  /usr/local/sbin/local-cert-hook
+```
+
+After confirming SET invokes the hook only after both files are ready, test it:
+
+```
+sudo /usr/local/sbin/local-cert-hook
+sudo journalctl -u traefik --since '2 minutes ago'
 ```
 
 ## Configure apache
